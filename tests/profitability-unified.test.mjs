@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import ts from 'typescript';
 import {emptyProfitabilityAdjustment,unifiedProfitabilityAdjustments} from '../lib/profitability-adjustments.ts';
-import {PDFDocument} from 'pdf-lib';
+import {PDFDocument,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
 
 test('lançamentos de R$ 500 por colaborador continuam no relatório único e no PDF',async()=>{
  await mkdir('tmp',{recursive:true});const folder=await mkdtemp(resolve('tmp','profitability-unified-'));
@@ -37,5 +37,24 @@ test('lançamentos de R$ 500 por colaborador continuam no relatório único e no
   const {renderProfitabilityPdf}=await import(pathToFileURL(pdfFile).href);
   const pdf=await PDFDocument.load(await renderProfitabilityPdf(report));
   assert.match(pdf.getTitle(),/Base única/);assert.ok(pdf.getPageCount()>0);
+  const expense=(id,category,amount,technicianIds=[])=>({...billing[0],id:`billing-2026-11-${id.padEnd(8,'0')}`,category,amount,technicianIds,description:category});
+  globalThis.__unifiedTest.billing.push(expense('ifood','Ifood beneficios',154000),expense('account','Contadora',54000),expense('auvo','Auvo',61500));
+  const detailed=await getProfitability();
+  assert.equal(detailed.billingEntries.length,5);
+  assert.equal(detailed.summary.companyCost,61500);
+  for(const person of detailed.technicians){
+   assert.equal(person.billingItems.find(item=>item.category==='Ifood beneficios').amount,77000);
+   assert.equal(person.billingItems.find(item=>item.category==='Contadora').amount,27000);
+  }
+  const detailedPdf=await PDFDocument.load(await renderProfitabilityPdf(detailed));
+  const extracted=detailedPdf.context.enumerateIndirectObjects().flatMap(([,object])=>{
+   if(!(object instanceof PDFRawStream))return [];
+   const content=Buffer.from(decodePDFRawStream(object).decode()).toString('latin1');
+   return [...content.matchAll(/<([0-9a-f]+)>\s*Tj/gi)].map(match=>Buffer.from(match[1],'hex').toString('latin1'));
+  }).join('\n');
+  assert.match(extracted,/Ifood beneficios/);assert.match(extracted,/Contadora/);assert.match(extracted,/Auvo/);
+  assert.match(extracted,/R\$ 770,00/);assert.match(extracted,/R\$ 270,00/);assert.match(extracted,/R\$ 615,00/);
+  assert.match(extracted,/Todos os custos/);assert.match(extracted,/Empresa/);
+  await writeFile('tmp/cost-report-test.pdf',await renderProfitabilityPdf(detailed));
  }finally{delete globalThis.__unifiedTest;await rm(folder,{recursive:true,force:true})}
 });
