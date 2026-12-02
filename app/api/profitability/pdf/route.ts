@@ -1,9 +1,10 @@
 import {z} from 'zod';
+import {profitabilityPeriodSchema} from '@/lib/profitability-adjustments';
 import {authorize} from '@/lib/auth';
 import {getProfitability} from '@/lib/profitability';
 import {renderProfitabilityPdf} from '@/lib/profitability-pdf';
 
-const query=z.object({period:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),technician:z.string().max(100).default('all'),q:z.string().max(200).default('')});
+const query=z.object({period:profitabilityPeriodSchema.default('global'),technician:z.string().max(100).default('all'),q:z.string().max(200).default('')});
 export async function GET(request:Request){
  const auth=await authorize(request,['profitability']);if(auth.error)return auth.error;
  try{

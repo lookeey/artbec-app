@@ -1,10 +1,11 @@
 import {z} from 'zod';
+import {currentPeriod} from '@/lib/month-rollover';
 import {authorize} from '@/lib/auth';
 import {database,getRecords} from '@/lib/finance-store';
 import {getManagement} from '@/lib/management-store';
 import {billingEntrySchema} from '@/lib/profitability-billing';
 
-const query=z.object({period:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),all:z.enum(['1']).optional(),scope:z.enum(['products']).optional()});
+const query=z.object({period:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).default(currentPeriod()),all:z.enum(['1']).optional(),scope:z.enum(['products']).optional()});
 const billingEntity=(request:Request)=>new URL(request.url).searchParams.get('scope')==='products'?'profitabilityProductBillingEntry':'profitabilityBillingEntry';
 const removeSchema=z.object({id:z.string().min(1).max(120),period:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),version:z.number().int().min(1)}).strict();
 const validRequest=(request:Request)=>request.headers.get('origin')===new URL(request.url).origin&&!!request.headers.get('content-type')?.includes('application/json');
@@ -13,9 +14,10 @@ export async function GET(request:Request){
  const auth=await authorize(request,['profitability-billing']);if(auth.error)return auth.error;
  const parsed=query.safeParse(Object.fromEntries(new URL(request.url).searchParams));if(!parsed.success)return Response.json({error:'Competência inválida.'},{status:400});
  try{const period=parsed.data.period,db=database(),[rows,close,management,records]=await Promise.all([db.prepare("SELECT id,data,version FROM operation_changes WHERE entity=? AND deleted=0").bind(billingEntity(request)).all<{id:string;data:string;version:number}>(),db.prepare("SELECT data,version FROM operation_changes WHERE id=? AND entity='profitabilityBillingClose' AND deleted=0").bind(`billing-close-${period}`).first<{data:string;version:number}>(),getManagement(),getRecords()]);
-  const entries=rows.results.map(row=>billingEntrySchema.safeParse({...JSON.parse(row.data),version:row.version})).flatMap(result=>result.success?[result.data]:[]).filter(row=>parsed.data.all==='1'||row.period===period);
+  const entries=rows.results.map(row=>billingEntrySchema.safeParse({...JSON.parse(row.data),version:row.version})).flatMap(result=>result.success?[result.data]:[]);
   const closeData=close?JSON.parse(close.data) as {closed:boolean;closedAt:string|null}:null;
-  const monthly=new Map<string,{amount:number;count:number}>();for(const record of records.filter(item=>item.kind==='Mensalidade'&&item.period===period)){const current=monthly.get(record.client)??{amount:0,count:0};monthly.set(record.client,{amount:current.amount+(record.amount??0),count:current.count+1})}
+  const monthlyPeriod=records.filter(item=>item.kind==='Mensalidade'&&item.period<=currentPeriod()).map(item=>item.period).sort().at(-1)??period;
+  const monthly=new Map<string,{amount:number;count:number}>();for(const record of records.filter(item=>item.kind==='Mensalidade'&&item.period===monthlyPeriod)){const current=monthly.get(record.client)??{amount:0,count:0};monthly.set(record.client,{amount:current.amount+(record.amount??0),count:current.count+1})}
   return Response.json({entries,clients:[...new Set(management.customers.map(item=>item.name).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')),technicians:management.staff.filter(person=>person.role==='Técnico'&&!(person as typeof person&{endDate?:string}).endDate).map(person=>({id:person.id,name:person.name})),monthlyClients:[...monthly].map(([name,values])=>({name,...values})).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')),closed:!!closeData?.closed,closedAt:closeData?.closedAt??null,version:close?.version??0,admin:auth.user?.role==='admin'},{headers:{'Cache-Control':'no-store'}});
  }catch(error){console.error('Profitability billing read failed',error);return Response.json({error:'Não foi possível carregar o faturamento.'},{status:503})}
 }

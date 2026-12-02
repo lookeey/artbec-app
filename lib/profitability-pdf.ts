@@ -23,7 +23,7 @@ export async function renderProfitabilityPdf(report:ProfitabilityReport,technici
  if(technicianId!=='all'&&!technicians.length)throw new Error('Colaborador não encontrado neste período.');
  const pdf=await PDFDocument.create(),regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
  const logo=await pdf.embedPng(Uint8Array.from(atob(artbecLogoBase64),char=>char.charCodeAt(0)));
- const W=842,H=595,M=36,C=W-2*M,period=new Date(`${report.period}-02T12:00:00`).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+ const W=842,H=595,M=36,C=W-2*M,period=report.period==='global'?'Base única':new Date(`${report.period}-02T12:00:00`).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
  const issued=now.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
  pdf.setTitle(`Artbec - Rentabilidade - ${period}`);pdf.setAuthor('Artbec Piscinas');pdf.setCreationDate(now);
  let page:PDFPage,y=0;
