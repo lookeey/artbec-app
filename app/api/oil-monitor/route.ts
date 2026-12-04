@@ -14,8 +14,9 @@ export async function POST(request:Request){const auth=await authorize(request,[
  const ledgerMonitor=values.mode==='oil'?{...next,currentKm:next.oilKm,readingDate:next.oilDate}:next;
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(next.plate.replace(/[^a-z0-9]/gi,'').toUpperCase()+':'+ledgerMonitor.readingDate));
  const hex=Array.from(new Uint8Array(digest)).map(v=>v.toString(16).padStart(2,'0')).join('').slice(0,32);
- const expenseId='oil-'+hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
- const saved=await db.prepare("SELECT entity,data,version,deleted FROM operation_changes WHERE id=?").bind(expenseId).first<{entity:string;data:string;version:number;deleted:number}>();
+ let expenseId=next.ledgerDateOverrides?.[ledgerMonitor.readingDate]??'oil-'+hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+ let saved=await db.prepare("SELECT entity,data,version,deleted FROM operation_changes WHERE id=?").bind(expenseId).first<{entity:string;data:string;version:number;deleted:number}>();
+ if(saved&&saved.entity==='oil'&&!saved.deleted&&JSON.parse(saved.data).date!==ledgerMonitor.readingDate){expenseId='oil-'+crypto.randomUUID();saved=null;next.ledgerDateOverrides={...next.ledgerDateOverrides,[ledgerMonitor.readingDate]:expenseId};}
  if(saved&&(saved.entity!=='oil'||saved.deleted))return Response.json({error:'O registro desta leitura foi excluído. Recarregue o controle antes de continuar.'},{status:409});
  const previous=saved?{...JSON.parse(saved.data),version:saved.version} as OilLedgerItem:null;
  const ledger=oilLedgerEntry(ledgerMonitor,expenseId,previous,values.mode==='oil'?values.amount:undefined);if(values.notes)ledger.notes=values.notes;expense=ledger;
