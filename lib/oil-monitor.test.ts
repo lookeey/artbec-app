@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {kmInput,kmStatus,updateOilMonitor,monitorSetup,oilExpense,oilLedgerEntry,requestOilChange,removeOilAnnotation,type OilMonitor} from './oil-monitor.ts';
+import {kmInput,kmStatus,updateOilMonitor,monitorSetup,oilExpense,oilLedgerEntry,requestOilChange,removeOilAnnotation,removeOilRequest,type OilMonitor} from './oil-monitor.ts';
 import {buildHomeAlerts} from './home-alerts.ts';
 const baseline:OilMonitor={id:`oilMonitor-${crypto.randomUUID()}`,version:1,technician:'Técnico de teste',plate:'ABC1234',currentKm:44595,readingDate:'2026-04-14',oilKm:44595,oilDate:'2026-04-14',serviceKm:44595,serviceDate:'2026-04-14',history:[]};
 test('exclui só a observação escolhida e preserva KM, histórico e demais observações',()=>{
@@ -10,6 +10,15 @@ test('exclui só a observação escolhida e preserva KM, histórico e demais obs
  assert.equal(updated?.currentKm,baseline.currentKm);
  assert.equal(updated?.oilKm,baseline.oilKm);
  assert.equal(removeOilAnnotation(monitor,'inexistente'),null);
+});
+test('exclui um pedido de troca sem apagar a troca realizada ou o KM',()=>{
+ const requested=requestOilChange(baseline,'2026-04-15','now','Teste',crypto.randomUUID());
+ const updated=removeOilRequest(requested,requested.oilRequests![0].id);
+ assert.deepEqual(updated?.oilRequests,[]);
+ assert.equal(updated?.oilKm,baseline.oilKm);
+ assert.equal(updated?.currentKm,baseline.currentKm);
+ assert.deepEqual(updated?.history,baseline.history);
+ assert.equal(removeOilRequest(requested,crypto.randomUUID()),null);
 });
 test('leituras semanais acumulam 1000 km no mesmo controle e só a troca reinicia',()=>{
  let m=updateOilMonitor(baseline,'reading',44900,'2026-04-20','now');

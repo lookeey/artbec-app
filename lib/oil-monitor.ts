@@ -13,6 +13,11 @@ export function removeOilAnnotation(previous:OilMonitor,noteId:string):OilMonito
  if(!annotations.some(note=>note.id===noteId))return null;
  return {...previous,annotations:annotations.filter(note=>note.id!==noteId)};
 }
+export function removeOilRequest(previous:OilMonitor,requestId:string):OilMonitor|null{
+ const requests=previous.oilRequests??[];
+ if(!requests.some(request=>request.id===requestId))return null;
+ return {...previous,oilRequests:requests.filter(request=>request.id!==requestId)};
+}
 export function requestOilChange(previous:OilMonitor,date:string,at:string,requestedBy:string,id:string):OilMonitor{return {...previous,oilRequests:[...(previous.oilRequests??[]),{id,date,at,requestedBy,technician:previous.technician,plate:previous.plate}]}}
 
 export function oilExpense(m:OilMonitor,amount:number,id:string){return {id,version:1,date:m.readingDate,technician:m.technician,plate:m.plate,amount,odometer:m.currentKm,lastChange:m.oilDate,notes:'Troca registrada pelo controle de quilometragem.',source:'Controle de óleo no site',sourceRow:0}}
