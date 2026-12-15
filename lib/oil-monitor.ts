@@ -8,6 +8,11 @@ export type OilMonitor=z.infer<typeof monitorSetup>&{history:OilReading[];import
 export function annotateOilMonitor(previous:OilMonitor,date:string,notes:string,at:string):OilMonitor{
  return {...previous,annotations:[...(previous.annotations??[]),{id:crypto.randomUUID(),date,notes,at,technician:previous.technician,plate:previous.plate}]};
 }
+export function removeOilAnnotation(previous:OilMonitor,noteId:string):OilMonitor|null{
+ const annotations=previous.annotations??[];
+ if(!annotations.some(note=>note.id===noteId))return null;
+ return {...previous,annotations:annotations.filter(note=>note.id!==noteId)};
+}
 export function requestOilChange(previous:OilMonitor,date:string,at:string,requestedBy:string,id:string):OilMonitor{return {...previous,oilRequests:[...(previous.oilRequests??[]),{id,date,at,requestedBy,technician:previous.technician,plate:previous.plate}]}}
 
 export function oilExpense(m:OilMonitor,amount:number,id:string){return {id,version:1,date:m.readingDate,technician:m.technician,plate:m.plate,amount,odometer:m.currentKm,lastChange:m.oilDate,notes:'Troca registrada pelo controle de quilometragem.',source:'Controle de óleo no site',sourceRow:0}}
