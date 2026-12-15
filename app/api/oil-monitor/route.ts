@@ -19,7 +19,7 @@ export async function POST(request:Request){const auth=await authorize(request,[
  let expenseId=next.ledgerDateOverrides?.[ledgerMonitor.readingDate]??'oil-'+hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
  let saved=await db.prepare("SELECT entity,data,version,deleted FROM operation_changes WHERE id=?").bind(expenseId).first<{entity:string;data:string;version:number;deleted:number}>();
  if(saved&&saved.entity==='oil'&&!saved.deleted&&JSON.parse(saved.data).date!==ledgerMonitor.readingDate){expenseId='oil-'+crypto.randomUUID();saved=null;next.ledgerDateOverrides={...next.ledgerDateOverrides,[ledgerMonitor.readingDate]:expenseId};}
- if(saved&&(saved.entity!=='oil'||saved.deleted))return Response.json({error:'O registro desta leitura foi excluído. Recarregue o controle antes de continuar.'},{status:409});
+ if(saved&&saved.entity==='oil'&&saved.deleted){expenseId='oil-'+crypto.randomUUID();next.ledgerDateOverrides={...next.ledgerDateOverrides,[ledgerMonitor.readingDate]:expenseId};saved=null;}if(saved&&saved.entity!=='oil')return Response.json({error:'O ID deste lançamento pertence a outro cadastro.'},{status:409});
  const previous=saved?{...JSON.parse(saved.data),version:saved.version} as OilLedgerItem:null;
  const ledger=oilLedgerEntry(ledgerMonitor,expenseId,previous,values.mode==='oil'?values.amount:undefined);if(values.notes)ledger.notes=values.notes;expense=ledger;
  const marker=crypto.randomUUID();next.lastLedgerWrite=marker;
