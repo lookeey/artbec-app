@@ -3,7 +3,7 @@ import {authorize} from '@/lib/auth';
 import {database} from '@/lib/finance-store';
 import {getManagement} from '@/lib/management-store';
 
-const rowSchema=z.object({clientId:z.string().regex(/^client-[a-z0-9-]+$/i),newAmount:z.number().int().min(0).max(99999999900).nullable(),decision:z.enum(['','stayed','left'])});
+const rowSchema=z.object({clientId:z.string().regex(/^client-[a-z0-9-]+$/i),newAmount:z.number().int().min(0).max(99999999900).nullable(),decision:z.enum(['','stayed','left','maybe'])});
 const recordId=(id:string)=>`client-review-${id}`;
 
 export async function GET(request:Request){
