@@ -12,6 +12,7 @@ import "./oil-monitor.css";
 import "./inventory-workspace.css";
 import "./client-cards.css";
 import "./annual-adjustments.css";
+import "./client-review.css";
 import "./notes-workspace.css";
 import "./payroll-alignment.css";
 import "./profitability-workspace.css";
