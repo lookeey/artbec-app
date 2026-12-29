@@ -12,6 +12,7 @@ node /app/docker/annotate-oil-wellington.mjs
 node /app/docker/recover-vita-history.mjs
 node /app/docker/price-vita-history.mjs
 node /app/docker/regularize-historical-sales.mjs
+node /app/docker/apply-review-2027.mjs
 exec node /app/node_modules/wrangler/bin/wrangler.js dev \
   --local --config /app/dist/server/wrangler.docker.json \
   --persist-to /app/.wrangler/state --ip 0.0.0.0 --port 3000 \

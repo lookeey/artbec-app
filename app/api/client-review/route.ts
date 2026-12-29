@@ -11,7 +11,11 @@ export async function GET(request:Request){
  try{
   const [management,saved]=await Promise.all([getManagement(),database().prepare("SELECT id,data,version FROM operation_changes WHERE entity='clientReview' AND deleted=0").all<{id:string;data:string;version:number}>()]);
   const byId=new Map(saved.results.map(row=>[row.id,{...JSON.parse(row.data),version:row.version}]));
-  return Response.json({rows:management.customers.map(client=>({clientId:client.id,name:client.name,currentAmount:client.amount,newAmount:null,decision:'',version:0,...byId.get(recordId(client.id))})).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))},{headers:{'Cache-Control':'no-store'}});
+  const applied=await database().prepare("SELECT data FROM operation_changes WHERE id='annualAdjustment-client-review-2027-01-applied' AND deleted=0").first<{data:string}>();
+  const plan=applied?JSON.parse(applied.data):null;
+  const exceptions=new Set([...(plan?.unmatched??[]),...(plan?.ambiguous??[])]);
+  const review2027=plan?{count:plan.rows.length,exceptions:management.customers.filter(c=>exceptions.has(c.id)).map(c=>c.name)}:null;
+  return Response.json({review2027,rows:management.customers.map(client=>({clientId:client.id,name:client.name,currentAmount:client.amount,newAmount:null,decision:'',version:0,...byId.get(recordId(client.id))})).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))},{headers:{'Cache-Control':'no-store'}});
  }catch{return Response.json({error:'Não foi possível carregar a conferência.'},{status:503})}
 }
 
